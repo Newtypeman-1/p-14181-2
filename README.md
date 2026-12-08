@@ -450,3 +450,15 @@ Member actor = memberService.findByUsername(username)
         .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 회원입니다."));
 if (!actor.getPassword().equals(password)) throw new ServiceException("401-2", "비밀번호가 일치하지 않습니다.");
 ```
+
+## 한 일 (2) GlobalExceptionHandler 에서 ServiceException 처리
+
+```java
+@ExceptionHandler(ServiceException.class)
+public ResponseEntity<RsData<Void>> handle(ServiceException ex) {
+    return new ResponseEntity<>(ex.getRsData(), BAD_REQUEST);
+}
+```
+
+→ 응답 본문은 `{"resultCode":"401-1","msg":"존재하지 않는 회원입니다."}` 로 통일되었지만,
+**HTTP 상태코드는 항상 400** 으로 고정되어 resultCode(401)와 어긋나는 문제가 남습니다.
