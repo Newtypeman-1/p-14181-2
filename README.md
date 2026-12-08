@@ -204,3 +204,39 @@ public void work1() {
 
 - `self.work1()` 처럼 **자기 자신의 프록시(`@Lazy self`)** 를 통해 호출해야 `@Transactional` 이 적용됩니다.
 - 주의 : 아직 회원가입 시 `username` 중복체크를 하지 않습니다. (18 ~ 19강에서 처리)
+
+---
+
+# 5강 : 글과 댓글에 작성자 연결
+
+- 영상 : https://youtu.be/XZQKYqMLrGU
+- 커밋 : `004: [feat] 글과 댓글 작성 시 작성자 지정 (5강)` (강사 태그 `005`)
+
+## 한 일
+
+- `Post`, `PostComment` 에 작성자 연관관계 추가. 처음부터 **`@ManyToOne(fetch = LAZY)`** 로 선언합니다.
+  (기본값 EAGER 는 글을 조회할 때마다 회원까지 즉시 조회해서 불필요한 쿼리가 늘어남)
+
+```java
+public class Post extends BaseEntity {
+    @ManyToOne(fetch = LAZY)
+    private Member author;
+    ...
+    public PostComment addComment(Member author, String content) { ... }
+}
+```
+
+- 생성자/서비스 시그니처에 `Member author` 추가
+  - `postService.write(author, title, content)`
+  - `postService.writeComment(author, post, content)`
+- `MemberRepository.findByUsername(String)` → `Optional<Member>` (스프링 데이터 JPA 메서드 이름 규칙으로 쿼리 자동 생성)
+- 샘플 데이터 : 글 1, 2 는 user1, 글 3 은 user2 가 작성. 댓글도 적절히 분배.
+- 컨트롤러에서 글/댓글을 만들 때는 **일단 작성자를 user1 로 고정** 합니다. (누가 요청했는지 아직 알 방법이 없기 때문)
+
+```java
+Member actor = memberService.findByUsername("user1").get(); // 임시로 작성자를 user1로 지정
+Post post = postService.write(actor, reqBody.title, reqBody.content);
+```
+
+> 팁 : 스키마가 바뀌었으므로 로컬 `db_dev.mv.db` 에 예전 데이터가 남아 있으면 작성자가 `null` 인 글이 있을 수 있습니다.
+> 꼬였다면 서버를 끄고 `db_dev.mv.db` 를 지운 뒤 다시 실행하세요.
