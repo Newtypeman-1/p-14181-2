@@ -350,3 +350,31 @@ public class ApiV1PostController {
 - `@Valid` 는 `@RequestBody` 객체 검증, `@Validated`(클래스) 는 단순 파라미터 검증 → 실패 시 예외 종류가 다릅니다.
   - `@RequestBody @Valid` 실패 → `MethodArgumentNotValidException`
   - 메서드 파라미터 검증 실패 → `ConstraintViolationException` (아래에서 처리)
+
+## 한 일 (2) ConstraintViolationException 응답 처리
+
+`username` 없이 요청하면 `ConstraintViolationException` 이 터지는데, 처리하지 않으면 500 이 나갑니다.
+`GlobalExceptionHandler` 에서 기존 `MethodArgumentNotValidException` 과 **같은 형식(`필드-코드-메시지`)** 의 400 응답으로 바꿉니다.
+
+```java
+@ExceptionHandler(ConstraintViolationException.class)
+public ResponseEntity<RsData<Void>> handle(ConstraintViolationException ex) {
+    String message = ex.getConstraintViolations().stream()
+            .map(violation -> {
+                // propertyPath 예: "write.username" → "username"
+                String field = violation.getPropertyPath().toString().split("\\.", 2)[1];
+                // messageTemplate 예: "{jakarta.validation.constraints.NotBlank.message}" → "NotBlank"
+                String[] bits = violation.getMessageTemplate().split("\\.");
+                String code = bits[bits.length - 2];
+                return "%s-%s-%s".formatted(field, code, violation.getMessage());
+            })
+            .sorted(Comparator.comparing(String::toString))
+            .collect(Collectors.joining("\n"));
+
+    return new ResponseEntity<>(new RsData<>("400-1", message), BAD_REQUEST);
+}
+```
+
+## 문제 발생
+
+- **사칭이 가능하다.** user2 가 `?username=user1` 을 보내면 user1 인 척 글을 쓸 수 있다.
