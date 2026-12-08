@@ -871,3 +871,62 @@ post("/api/v1/posts")
 - 제목 누락(t7) / 내용 누락(t8) / 잘못된 JSON(t9) 테스트에도 헤더를 추가했습니다.
   인증은 정상인 요청에서 **검증하려는 오류 하나만** 발생하도록 만들기 위해서입니다.
   (`@RequestHeader` 는 기본이 필수(`required = true`)라 헤더가 없으면 `MissingRequestHeaderException` 이 날 수 있음)
+
+---
+
+# 24강 : Postman 에서 Authorization 은 `Authorization` 탭에서 설정 (코드 변경 없음)
+
+- 영상 : https://youtu.be/cGmOeRj_d3k
+- 커밋 : `022: [docs] Postman Authorization 탭 Bearer Token 설정 방법 정리 (24강)`
+
+## 한 일 (Postman)
+
+1. 23강에서 `Headers` 탭에 직접 넣었던 `Authorization` 값을 **제거**
+2. 컬렉션(`p-14181-2`) → `Authorization` 탭 → Auth Type : **`Bearer Token`**
+3. `Token` 입력란에 `{{apiKey}}`
+4. 각 요청은 Auth Type 을 `Inherit auth from parent` 로 두면 컬렉션 설정을 물려받음
+   → 모든 요청에 자동으로 `Authorization: Bearer {{apiKey}}` 헤더가 붙습니다.
+5. 21강에서 URL 에 붙였던 `?apiKey={{apiKey}}` 도 이제 필요 없으므로 제거
+
+결과적으로 Postman 사용 흐름은 다음과 같습니다.
+
+```
+[로그인] POST /api/v1/members/login {username, password}
+   └─ Post-response 스크립트가 data.apiKey → 컬렉션 변수 apiKey 저장
+[글 작성] POST /api/v1/posts {title, content}
+   └─ 컬렉션 Authorization(Bearer {{apiKey}}) 이 헤더에 자동 첨부
+```
+
+---
+
+# 1 ~ 24강 정리 : 지금까지의 인증 구조
+
+| 단계 | 요청에 담는 인증정보 | 문제점 / 개선 |
+|---|---|---|
+| 5강 | 없음 (작성자 user1 고정) | 누가 썼는지 알 수 없음 |
+| 9강 | `?username=` | 사칭 가능 |
+| 10강 | `?username=&password=` | 매 요청 비밀번호 전송, 클라이언트에 비밀번호 저장, 오류 형식 불일치 |
+| 11강 | (오류 통일) | `ServiceException` + `@RestControllerAdvice` |
+| 15강 | `?apiKey=` | 비밀번호 대신 키. 단, 키는 외우기 어려움 |
+| 20강 | 로그인 → apiKey 발급 | 사용자는 username/password 만 기억하면 됨 |
+| 23강 | `Authorization: Bearer {apiKey}` 헤더 | 표준 방식. URL 에 인증정보가 남지 않음 |
+
+남은 숙제 (25강 이후) : 다른 API(수정/삭제/댓글)에도 인증 적용, 권한(인가) 체크, 반복되는 인증 코드 정리 등.
+
+## 실행 / 확인 방법
+
+```bash
+./gradlew build          # 컴파일 + 전체 테스트
+./gradlew bootRun        # http://localhost:8080
+```
+
+- Swagger : http://localhost:8080/swagger-ui/index.html
+- H2 콘솔 : http://localhost:8080/h2-console (JDBC URL `jdbc:h2:./db_dev`, user `sa`)
+- 샘플 회원 : `system`, `admin`, `user1`, `user2`, `user3` (비밀번호 모두 `1234`)
+
+```bash
+# 로그인해서 apiKey 받기
+curl -s -X POST localhost:8080/api/v1/members/login -H 'Content-Type: application/json' -d '{"username":"user1","password":"1234"}'
+# 받은 apiKey 로 글 작성
+curl -s -X POST localhost:8080/api/v1/posts -H 'Content-Type: application/json' -H 'Authorization: Bearer <apiKey>' -d '{"title":"제목","content":"내용"}'
+```
