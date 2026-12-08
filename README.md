@@ -702,3 +702,80 @@ public Member join(String username, String password, String nickname) {
 ```
 
 - 컨트롤러는 `memberService.join(...)` 만 호출. 테스트는 그대로 통과 → 리팩터링이 동작을 바꾸지 않았음을 확인.
+
+---
+
+# 20강 : 로그인 기능 (테스트 먼저 → 구현)
+
+- 영상 : https://youtu.be/PDlci1-dK04
+- 커밋 : `018: [feat] 로그인 기능 테스트 케이스 추가 및 구현 (20강)` (강사 태그 `020` + `020-2`)
+
+> 18강과 같은 이유로 테스트 커밋과 구현 커밋을 하나로 합쳤습니다.
+
+## 1단계 (RED) : 로그인 테스트
+
+```java
+@Test
+@DisplayName("로그인")
+void t2() throws Exception {
+    ResultActions resultActions = mvc.perform(
+            post("/api/v1/members/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            { "username": "user1", "password": "1234" }
+                            """)
+    ).andDo(print());
+
+    Member member = memberService.findByUsername("user1").get();
+
+    resultActions
+            .andExpect(handler().methodName("login"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.resultCode").value("200-1"))
+            .andExpect(jsonPath("$.msg").value("%s님 환영합니다.".formatted(member.getName())))
+            .andExpect(jsonPath("$.data.item.id").value(member.getId()))
+            .andExpect(jsonPath("$.data.item.name").value(member.getName()))
+            .andExpect(jsonPath("$.data.apiKey").value(member.getApiKey()));   // 핵심 : 로그인하면 apiKey 를 받는다
+}
+```
+
+## 2단계 (GREEN) : 구현
+
+```java
+public record MemberLoginReqBody(
+        @NotBlank @Size(min = 2, max = 30) String username,
+        @NotBlank @Size(min = 2, max = 30) String password
+) {}
+
+public record MemberLoginResBody(MemberDto item, String apiKey) {}
+
+@PostMapping("/login")
+@Transactional(readOnly = true)
+public RsData<MemberLoginResBody> login(@RequestBody @Valid MemberLoginReqBody reqBody) {
+    Member member = memberService.findByUsername(reqBody.username())
+            .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 아이디입니다."));
+
+    if (!member.getPassword().equals(reqBody.password()))
+        throw new ServiceException("401-2", "비밀번호가 일치하지 않습니다.");
+
+    return new RsData<>(
+            "200-1",
+            "%s님 환영합니다.".formatted(member.getName()),
+            new MemberLoginResBody(new MemberDto(member), member.getApiKey())
+    );
+}
+```
+
+- 이제 흐름 : **로그인(username/password) → apiKey 발급 → 이후 요청에는 apiKey 만 사용** (17강 문제 해결)
+- 응답 예
+
+```json
+{
+  "resultCode": "200-1",
+  "msg": "유저1님 환영합니다.",
+  "data": {
+    "item": { "id": 3, "createDate": "...", "modifyDate": "...", "name": "유저1" },
+    "apiKey": "6f1c...-...."
+  }
+}
+```
