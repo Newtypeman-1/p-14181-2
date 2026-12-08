@@ -462,3 +462,48 @@ public ResponseEntity<RsData<Void>> handle(ServiceException ex) {
 
 → 응답 본문은 `{"resultCode":"401-1","msg":"존재하지 않는 회원입니다."}` 로 통일되었지만,
 **HTTP 상태코드는 항상 400** 으로 고정되어 resultCode(401)와 어긋나는 문제가 남습니다.
+
+## 한 일 (3) HttpServletResponse 로 응답코드를 직접 설정
+
+- `@ControllerAdvice` → **`@RestControllerAdvice`** (= `@ControllerAdvice` + `@ResponseBody`) 로 바꿔서
+  `ResponseEntity` 없이 `RsData` 를 그대로 리턴해도 JSON 으로 응답됩니다.
+- 상태코드는 `RsData.statusCode()` (resultCode 앞부분) 로 직접 세팅합니다.
+
+```java
+@ExceptionHandler(ServiceException.class)
+public RsData<Void> handle(ServiceException ex, HttpServletResponse response) {
+    RsData<Void> rsData = ex.getRsData();
+    response.setStatus(rsData.statusCode());   // "401-1" → 401
+    return rsData;
+}
+```
+
+## 문제 상황 정리
+
+- ~~사칭이 가능하다.~~
+- ~~오류 메시지가 통일되지 않는다.~~ → `ServiceException` 으로 통일
+- 매 요청마다 username/password 를 포함시켜야 한다.
+- 클라이언트(스마트폰/웹브라우저)에 username/password 가 저장되어야 한다.
+
+---
+
+# 12강 : ServiceException 을 따로 만든 이유 (코드 변경 없음)
+
+- 영상 : https://youtu.be/vq_dk9mt3Sw
+
+`IllegalArgumentException` 같은 기존 예외는 메시지만 담을 수 있습니다.
+`ServiceException` 은 **resultCode 까지** 담을 수 있어서, 예외 하나로 "HTTP 상태코드 + 세부 결과코드 + 메시지" 를
+그대로 `RsData` 응답으로 바꿀 수 있습니다. (`401-1` 존재하지 않는 회원 / `401-2` 비밀번호 불일치 처럼 세분화 가능)
+
+---
+
+# 13강 : 지금까지 총정리 (코드 변경 없음)
+
+- 영상 : https://youtu.be/bVMXkHafkTA
+
+- 사용자에게 글을 쓸 때마다 username/password 를 입력하라고 할 수는 없다.
+  - 로그인에 성공하면 사용자를 구분할 수 있는 정보를 클라이언트에 저장해 두고, 이후 모든 API 호출에 포함시켜야 한다.
+- **서버(스프링부트)는 금붕어다.** 기억력이 없어서 스스로 사용자를 구분하지 못한다.
+- 그래서 모든 요청에는 "누가 보냈는지" 에 대한 정보(= 인증정보, 신분증)가 있어야 한다. 현재는 그것이 username/password.
+- 그런데 매 요청마다 username/password 가 네트워크로 오가고, 앱이 그것을 저장하고 있는 것은 보안상 좋지 않다.
+- **해결 방향 : 인증정보로 username/password 대신 API KEY 를 사용한다.**
