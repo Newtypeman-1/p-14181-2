@@ -675,3 +675,30 @@ public RsData<MemberDto> join(@RequestBody @Valid MemberJoinReqBody reqBody) {
 ```
 
 - 아이디 중복이면 `409 Conflict` (`409-1`)
+
+---
+
+# 19강 : username 중복 체크를 컨트롤러 → 서비스로 이동
+
+- 영상 : https://youtu.be/Tn60irEELfc
+- 커밋 : `017: [refactor] username 중복 체크 로직을 컨트롤러에서 서비스로 이동 (19강)` (강사 태그 `019`)
+
+## 한 일
+
+"아이디는 중복될 수 없다" 는 **비즈니스 규칙** 이므로 서비스에 있어야 합니다.
+컨트롤러에만 있으면 `BaseInitData` 처럼 서비스를 직접 호출하는 곳에서는 중복 체크가 빠집니다.
+
+```java
+// MemberService
+public Member join(String username, String password, String nickname) {
+    findByUsername(username)
+            .ifPresent(_ -> {
+                throw new ServiceException("409-1", "이미 존재하는 아이디입니다.");
+            });
+
+    Member member = new Member(username, password, nickname);
+    return memberRepository.save(member);
+}
+```
+
+- 컨트롤러는 `memberService.join(...)` 만 호출. 테스트는 그대로 통과 → 리팩터링이 동작을 바꾸지 않았음을 확인.
