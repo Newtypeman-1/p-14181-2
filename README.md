@@ -587,3 +587,91 @@ public RsData<PostDto> write(
 
 - 사용자는 username/password 는 외우지만, UUID 형태의 apiKey 는 외울 수 없다.
 - 해결책 : **username/password 로 `로그인` 하면 apiKey 를 돌려주는 API** 를 만든다. → 그 전에 회원가입부터 (18강)
+
+---
+
+# 18강 : 회원가입 기능 (테스트 먼저 → 구현)
+
+- 영상 : https://youtu.be/J6gOK4puiHA
+- 커밋 : `016: [feat] 회원가입 기능 테스트 케이스 추가 및 구현 (18강)` (강사 태그 `018` + `018-2`)
+
+> 강의는 "테스트 추가(018)" 와 "구현(018-2)" 을 두 커밋으로 나눕니다. 018 만 적용하면 테스트가 실패해서 빌드가 깨지므로,
+> 이 저장소에서는 **모든 커밋이 빌드 통과** 하도록 두 단계를 한 커밋으로 합쳤습니다. 복습할 때는 아래 순서대로 따라 해보세요.
+
+## 1단계 (RED) : 테스트부터 작성
+
+빈 컨트롤러 `ApiV1MemberController` (`/api/v1/members`) 만 만들고 테스트를 먼저 작성합니다.
+
+```java
+@ActiveProfiles("test")
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+public class ApiV1MemberControllerTest {
+    @Test
+    @DisplayName("회원가입")
+    void t1() throws Exception {
+        ResultActions resultActions = mvc.perform(
+                post("/api/v1/members")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "username": "usernew", "password": "1234", "nickname": "무명" }
+                                """)
+        ).andDo(print());
+
+        Member member = memberService.findByUsername("usernew").get();
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("join"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.resultCode").value("201-1"))
+                .andExpect(jsonPath("$.msg").value("%s님 환영합니다. 회원가입이 완료되었습니다.".formatted(member.getName())))
+                .andExpect(jsonPath("$.data.id").value(member.getId()))
+                .andExpect(jsonPath("$.data.name").value(member.getName()));
+    }
+}
+```
+
+이 상태에서 `./gradlew test` → `NoSuchElementException` 으로 실패 (아직 가입 API 가 없으니 usernew 회원이 없음)
+
+## 2단계 (GREEN) : 구현
+
+`MemberDto` : 회원 정보 중 공개해도 되는 것만 (`id`, `createDate`, `modifyDate`, `name`). **password, apiKey 는 절대 넣지 않음.**
+
+```java
+public record MemberDto(int id, LocalDateTime createDate, LocalDateTime modifyDate, String name) {
+    public MemberDto(Member member) {
+        this(member.getId(), member.getCreateDate(), member.getModifyDate(), member.getName());
+    }
+}
+```
+
+컨트롤러
+
+```java
+public record MemberJoinReqBody(
+        @NotBlank @Size(min = 2, max = 30) String username,
+        @NotBlank @Size(min = 2, max = 30) String password,
+        @NotBlank @Size(min = 2, max = 30) String nickname
+) {}
+
+@PostMapping
+@Transactional
+public RsData<MemberDto> join(@RequestBody @Valid MemberJoinReqBody reqBody) {
+    memberService.findByUsername(reqBody.username)
+            .ifPresent(_ -> {                       // Java 22+ 이름 없는 변수 `_`
+                throw new ServiceException("409-1", "이미 존재하는 아이디입니다.");
+            });
+
+    Member member = memberService.join(reqBody.username(), reqBody.password(), reqBody.nickname());
+
+    return new RsData<>(
+            "201-1",
+            "%s님 환영합니다. 회원가입이 완료되었습니다.".formatted(member.getName()),
+            new MemberDto(member)
+    );
+}
+```
+
+- 아이디 중복이면 `409 Conflict` (`409-1`)
