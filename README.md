@@ -319,3 +319,34 @@ JSON 이 커지며 LAZY 로딩/순환참조 문제도 생깁니다. 그래서 `a
 ```
 
 과한 예 : `"author": { id, createDate, modifyDate, name }`, `"post": { ..., "author": { ... } }` 처럼 중첩 객체가 통째로 들어감
+
+---
+
+# 9강 : 글 작성 시 username 파라미터로 작성자 지정
+
+- 영상 : https://youtu.be/8Bht_HaQBrw
+- 커밋
+  - `008: [feat] 글 작성 시 username 파라미터를 입력받아 작성자로 사용 (9강)` (강사 태그 `009`)
+  - `009: [feat] ConstraintViolationException 예외 응답 처리 (9강)` (강사 태그 `009-2`)
+
+## 한 일 (1) username 파라미터
+
+"누가 요청했는지" 를 서버에 알려주는 가장 단순한 방법 : 요청에 `username` 을 같이 보낸다. (= 일종의 신분증)
+
+```java
+@RestController
+@Validated                         // 메서드 파라미터(@RequestBody 가 아닌 것)에 붙인 검증 어노테이션을 동작시킴
+@RequestMapping("/api/v1/posts")
+public class ApiV1PostController {
+    public RsData<PostDto> write(
+            @RequestBody @Valid PostWriteReqBody reqBody,
+            @NotBlank @Size(min = 2, max = 30) String username   // 쿼리 파라미터 ?username=user1
+    ) {
+        Member actor = memberService.findByUsername(username).get();
+        ...
+```
+
+- 테스트 : `post("/api/v1/posts?username=user1")`
+- `@Valid` 는 `@RequestBody` 객체 검증, `@Validated`(클래스) 는 단순 파라미터 검증 → 실패 시 예외 종류가 다릅니다.
+  - `@RequestBody @Valid` 실패 → `MethodArgumentNotValidException`
+  - 메서드 파라미터 검증 실패 → `ConstraintViolationException` (아래에서 처리)
