@@ -265,3 +265,18 @@ public record PostDto(int id, LocalDateTime createDate, LocalDateTime modifyDate
     }
 }
 ```
+
+## 한 일 (2) PostCommentDto
+
+- `PostCommentDto` 에 `authorId`, `authorName`, `postId` 추가 (어느 글의 댓글인지도 알려줌)
+
+```java
+postComment.getAuthor().getId(),
+postComment.getAuthor().getName(),
+postComment.getPost().getId(),
+```
+
+## Postman 컬렉션
+
+강의 문서의 Postman Collection(https://www.slog.gg/p/14181/raw/1)을 Import 해서 사용합니다.
+컬렉션 변수 `baseURL` = `http://localhost:8080`. (로그인/apiKey 관련 요청은 뒤 강의에서 사용)
