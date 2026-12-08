@@ -164,3 +164,43 @@ git push origin main -f
 ```
 
 강사 코드에서 바로 시작하고 싶다면 강사 저장소를 clone 한 뒤 `git checkout 002` 후 `.git` 을 지우고 새로 init 하면 됩니다.
+
+---
+
+# 4강 : 회원 엔티티와 샘플 회원 5명
+
+- 영상 : https://youtu.be/ZFiV9WNTcnk
+- 커밋 : `003: [feat] 회원 엔티티 추가 및 샘플 회원 5명 생성 (4강)` (강사 태그 `004`)
+
+## 개념 : 로그인 / 인증 / 인가
+
+| 용어 | 비유 | 의미 |
+|---|---|---|
+| 로그인 | 신분증 발급 | 신원정보와 권한이 담긴 신분증을 받는 행위 |
+| 인증(Authentication) | 신분증 확인 | 신분증이 있는지, 유효한지, 요청자가 누구인지 확인 |
+| 인가(Authorization) | 권한 체크 | 그 요청자가 해당 작업을 할 권한이 있는지 확인 |
+
+인증/인가 → 로그인이 먼저 필요 → 로그인하려면 회원가입 필요 → 회원 테이블 필요 → **`Member` 엔티티부터 만든다.**
+
+## 한 일
+
+- `domain/member/member/entity/Member` : `username`, `password`, `nickname` (BaseEntity 상속으로 id/createDate/modifyDate 자동)
+- `MemberRepository extends JpaRepository<Member, Integer>`
+- `MemberService` : `count()`, `join(username, password, nickname)`
+- `BaseInitData` 를 `work1`(회원) → `work2`(글/댓글) → `work3`(비어있음) 로 분리
+
+```java
+@Transactional
+public void work1() {
+    if (memberService.count() > 0) return;   // 이미 있으면 다시 만들지 않음
+
+    memberService.join("system", "1234", "시스템"); // 이것의 용도는 추후에 설명
+    memberService.join("admin", "1234", "관리자");
+    memberService.join("user1", "1234", "유저1");
+    memberService.join("user2", "1234", "유저2");
+    memberService.join("user3", "1234", "유저3");
+}
+```
+
+- `self.work1()` 처럼 **자기 자신의 프록시(`@Lazy self`)** 를 통해 호출해야 `@Transactional` 이 적용됩니다.
+- 주의 : 아직 회원가입 시 `username` 중복체크를 하지 않습니다. (18 ~ 19강에서 처리)
