@@ -507,3 +507,34 @@ public RsData<Void> handle(ServiceException ex, HttpServletResponse response) {
 - 그래서 모든 요청에는 "누가 보냈는지" 에 대한 정보(= 인증정보, 신분증)가 있어야 한다. 현재는 그것이 username/password.
 - 그런데 매 요청마다 username/password 가 네트워크로 오가고, 앱이 그것을 저장하고 있는 것은 보안상 좋지 않다.
 - **해결 방향 : 인증정보로 username/password 대신 API KEY 를 사용한다.**
+
+---
+
+# 14강 : 회원에게 apiKey 추가, username/apiKey 유니크
+
+- 영상 : https://youtu.be/A6vmdg69CeQ
+- 커밋 : `014: [feat] 회원에 apiKey 추가 및 username, apiKey 유니크 설정 (14강)` (강사 태그 `014`)
+
+## 한 일
+
+```java
+public class Member extends BaseEntity {
+    @Column(unique = true)
+    private String username;
+    private String password;
+    private String nickname;
+    @Column(unique = true)
+    private String apiKey;
+
+    public Member(String username, String password, String nickname) {
+        ...
+        this.apiKey = UUID.randomUUID().toString();   // 가입 시 무작위 키 발급
+    }
+}
+```
+
+- `apiKey` 는 회원마다 고유한, 추측하기 어려운 문자열(UUID). 이 값 하나로 "누구인지" 를 식별합니다.
+- `@Column(unique = true)` → DB 에 유니크 제약조건 생성. 같은 username/apiKey 를 가진 회원이 둘 생길 수 없음.
+
+> 팁 : `ddl-auto: update` 는 기존 테이블에 유니크 제약/컬럼을 깔끔하게 추가하지 못할 수 있습니다.
+> 기존 회원에게는 apiKey 가 `null` 이 됩니다. 서버를 끄고 `db_dev.mv.db` 를 지우고 다시 실행하세요.
