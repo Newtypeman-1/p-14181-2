@@ -869,4 +869,5 @@ post("/api/v1/posts")
 ```
 
 - 제목 누락(t7) / 내용 누락(t8) / 잘못된 JSON(t9) 테스트에도 헤더를 추가했습니다.
-  `@RequestHeader` 는 기본이 필수(`required = true`)라서, 헤더가 없으면 우리가 검증하려는 오류가 아니라 "헤더 누락" 오류가 먼저 날 수 있기 때문입니다.
+  인증은 정상인 요청에서 **검증하려는 오류 하나만** 발생하도록 만들기 위해서입니다.
+  (`@RequestHeader` 는 기본이 필수(`required = true`)라 헤더가 없으면 `MissingRequestHeaderException` 이 날 수 있음)
