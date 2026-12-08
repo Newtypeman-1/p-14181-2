@@ -240,3 +240,28 @@ Post post = postService.write(actor, reqBody.title, reqBody.content);
 
 > 팁 : 스키마가 바뀌었으므로 로컬 `db_dev.mv.db` 에 예전 데이터가 남아 있으면 작성자가 `null` 인 글이 있을 수 있습니다.
 > 꼬였다면 서버를 끄고 `db_dev.mv.db` 를 지운 뒤 다시 실행하세요.
+
+---
+
+# 6강 : 글/댓글 DTO 에 authorId, authorName (댓글은 postId 도) 추가
+
+- 영상 : https://youtu.be/A83XUt-haxM
+- 커밋
+  - `005: [feat] PostDto에 authorId, authorName 필드 추가 (6강)` (강사 태그 `006`)
+  - `006: [feat] PostCommentDto에 authorId, authorName, postId 필드 추가 (6강)` (강사 태그 `006-2`)
+
+## 한 일 (1) PostDto
+
+- `Member.getName()` 추가 : 지금은 `nickname` 을 그대로 돌려줍니다. 화면에 보일 "이름" 이라는 개념을 따로 둔 것.
+- `PostDto` 에 `authorId`, `authorName` 추가
+
+```java
+public record PostDto(int id, LocalDateTime createDate, LocalDateTime modifyDate,
+                      int authorId, String authorName, String title, String content) {
+    public PostDto(Post post) {
+        this(post.getId(), post.getCreateDate(), post.getModifyDate(),
+             post.getAuthor().getId(), post.getAuthor().getName(),
+             post.getTitle(), post.getContent());
+    }
+}
+```
