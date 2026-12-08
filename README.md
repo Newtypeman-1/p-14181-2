@@ -378,3 +378,34 @@ public ResponseEntity<RsData<Void>> handle(ConstraintViolationException ex) {
 ## 문제 발생
 
 - **사칭이 가능하다.** user2 가 `?username=user1` 을 보내면 user1 인 척 글을 쓸 수 있다.
+
+---
+
+# 10강 : 비밀번호까지 입력받아 사칭 차단
+
+- 영상 : https://youtu.be/JHlXCQMVfw4
+- 커밋 : `010: [feat] 글 작성 시 password도 입력받아 사칭 방지 (10강)` (강사 태그 `010`)
+
+## 한 일
+
+```java
+public RsData<PostDto> write(
+        @RequestBody @Valid PostWriteReqBody reqBody,
+        @NotBlank @Size(min = 2, max = 30) String username,
+        @NotBlank @Size(min = 2, max = 30) String password
+) {
+    Member actor = memberService.findByUsername(username).get();
+    if (!actor.getPassword().equals(password)) throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+    ...
+```
+
+- 테스트 : `post("/api/v1/posts?username=user1&password=1234")`
+
+## 문제 상황 정리
+
+- ~~사칭이 가능하다.~~ → 비밀번호까지 알아야 하므로 사칭이 쉽지 않다.
+- **오류 메시지가 통일되지 않는다.**
+  - username 이 틀리면 `NoSuchElementException` → `404-1 해당 데이터가 존재하지 않습니다.`
+  - password 가 틀리면 `IllegalArgumentException` → 처리되지 않아 500 에러
+- 매 요청마다 username/password 를 포함시켜야 한다.
+- 클라이언트에 username/password 가 저장되어야 한다.
