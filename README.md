@@ -538,3 +538,52 @@ public class Member extends BaseEntity {
 
 > 팁 : `ddl-auto: update` 는 기존 테이블에 유니크 제약/컬럼을 깔끔하게 추가하지 못할 수 있습니다.
 > 기존 회원에게는 apiKey 가 `null` 이 됩니다. 서버를 끄고 `db_dev.mv.db` 를 지우고 다시 실행하세요.
+
+---
+
+# 15강 : 글 작성 시 username/password 대신 apiKey 로 인증
+
+- 영상 : https://youtu.be/lJZqDIX7c5w
+- 커밋 : `015: [feat] 글 작성 시 username/password 대신 apiKey로 인증 (15강)` (강사 태그 `015`)
+
+## 한 일
+
+- `MemberRepository.findByApiKey`, `MemberService.findByApiKey` 추가
+- 글 작성 API 의 인증 파라미터를 `apiKey` 하나로 교체 (UUID 는 36자라 `@Size(min = 30, max = 50)`)
+
+```java
+public RsData<PostDto> write(
+        @RequestBody @Valid PostWriteReqBody reqBody,
+        @NotBlank @Size(min = 30, max = 50) String apiKey
+) {
+    Member actor = memberService.findByApiKey(apiKey)
+            .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 apiKey 입니다."));
+    ...
+```
+
+- 테스트 : DB 에서 user1 의 apiKey 를 꺼내서 `post("/api/v1/posts?apiKey=" + actorApiKey)` 로 요청
+
+## 문제 상황 정리
+
+- ~~매 요청마다 username/password 를 포함시켜야 한다.~~ → apiKey 를 포함 (apiKey 유출도 문제지만 비밀번호 유출보다는 낫다)
+- ~~클라이언트에 username/password 가 저장되어야 한다.~~ → apiKey 를 저장
+
+---
+
+# 16강 : apiKey 라고 탈취가 어려워지는 것은 아니다 (코드 변경 없음)
+
+- 영상 : https://youtu.be/mDzZ14NudX8
+
+해커 입장에서 apiKey 를 훔치는 난이도는 username/password 와 비슷합니다. 다만 **피해 규모가 작아집니다.**
+비밀번호는 다른 사이트에도 재사용되는 경우가 많지만, apiKey 는 이 서비스에서만 의미가 있고 재발급으로 무효화할 수 있습니다.
+
+---
+
+# 17강 : apiKey 는 외워서 쓰기 어렵다 (코드 변경 없음)
+
+- 영상 : https://youtu.be/NLKU6LH_K34
+
+## 문제 발생
+
+- 사용자는 username/password 는 외우지만, UUID 형태의 apiKey 는 외울 수 없다.
+- 해결책 : **username/password 로 `로그인` 하면 apiKey 를 돌려주는 API** 를 만든다. → 그 전에 회원가입부터 (18강)
