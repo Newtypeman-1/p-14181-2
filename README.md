@@ -825,3 +825,48 @@ console.log(`apiKey 교체 : ${apiKey}`);
 
 - 이제 `로그인` 요청만 보내면 `{{apiKey}}` 가 자동으로 그 회원의 키로 바뀝니다.
 - 확인 : Postman 하단 `Console` 에서 `apiKey 교체 : ...` 로그
+
+---
+
+# 23강 : 인증정보는 헤더의 `Authorization` 에 담는다
+
+- 영상 : https://youtu.be/EPhLjqrhjAI
+- 커밋 : `020: [feat] 글 작성 시 apiKey를 Authorization 헤더로 전달 (23강)` (강사 태그 `023`)
+
+## 개념
+
+- **HTTP 헤더는 일종의 해시맵** : `이름: 값` 쌍. 이름은 대소문자 구분 없음(RFC), 같은 이름이 여러 개일 수도 있음. 요청/응답 모두에 존재.
+- 헤더에 담기는 것들
+  - 인증 : `Authorization`, `Cookie`, `X-API-Key`
+  - 콘텐츠 : `Content-Type`, `Content-Length`
+  - 캐싱 : `Cache-Control`, `ETag`
+  - 요청 정보 : `User-Agent`, `Accept`
+  - CORS : `Access-Control-Allow-Origin` ...
+- 관례적으로 API 인증정보는 **`Authorization: Bearer {토큰}`** 형식으로 보냅니다.
+  - **Bearer = 소지자.** 이 토큰을 가진 사람이면 누구든 접근 가능하다는 뜻 (현금처럼).
+  - 쿼리스트링(`?apiKey=...`)은 서버 로그, 브라우저 히스토리 등에 URL 째로 남기 쉬워서 인증정보를 두기에 좋지 않습니다.
+- `@RequestHeader("Authorization") String authorization` : 헤더 값을 컨트롤러 파라미터로 받음
+  - `required = false`, `defaultValue = "..."` 옵션 가능
+
+## 한 일
+
+```java
+public RsData<PostDto> write(
+        @RequestBody @Valid PostWriteReqBody reqBody,
+        @NotBlank @Size(min = 30, max = 50) @RequestHeader("Authorization") String authorization
+) {
+    String apiKey = authorization.replace("Bearer ", "");   // "Bearer xxxx" → "xxxx"
+    Member actor = memberService.findByApiKey(apiKey)
+            .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 apiKey 입니다."));
+    ...
+```
+
+테스트는 쿼리 파라미터 대신 헤더로 보냅니다.
+
+```java
+post("/api/v1/posts")
+        .header("Authorization", "Bearer " + actorApiKey)
+```
+
+- 제목 누락(t7) / 내용 누락(t8) / 잘못된 JSON(t9) 테스트에도 헤더를 추가했습니다.
+  `@RequestHeader` 는 기본이 필수(`required = true`)라서, 헤더가 없으면 우리가 검증하려는 오류가 아니라 "헤더 누락" 오류가 먼저 날 수 있기 때문입니다.
