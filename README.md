@@ -779,3 +779,49 @@ public RsData<MemberLoginResBody> login(@RequestBody @Valid MemberLoginReqBody r
   }
 }
 ```
+
+---
+
+# 21강 : Postman 컬렉션 변수 `apiKey` 사용 (코드 변경 없음)
+
+- 영상 : https://youtu.be/FSsJq1C3mhs
+- 커밋 : `019: [docs] Postman 컬렉션 변수 apiKey 설정 방법 정리 (21~22강)`
+
+## 한 일 (Postman)
+
+1. 컬렉션(`p-14181-2`) → `Variables` 탭에서 변수 `apiKey` 추가
+2. 모든 요청의 URL 에 `?apiKey={{apiKey}}` 추가 (예 : `{{baseURL}}/api/v1/posts?apiKey={{apiKey}}`)
+3. `로그인` 요청을 보내서 응답의 `data.apiKey` 값을 복사 → 컬렉션 변수 `apiKey` 의 값에 붙여넣기
+
+- 한계 : 다른 회원으로 바꾸려면 로그인 후 얻은 apiKey 를 **매번 손으로** 컬렉션 변수에 복사해야 한다.
+
+---
+
+# 22강 : 로그인 성공 시 `apiKey` 컬렉션 변수 자동 갱신 (코드 변경 없음)
+
+- 영상 : https://youtu.be/N7x2iBGPOgU
+
+`로그인` 요청 → `Scripts` 탭 → **Post-response** 에 아래 스크립트를 넣습니다.
+
+```js
+// ✅ 200(OK)이 아니면 바로 종료(early return)
+if (pm.response.code !== 200) {
+  console.log(`응답 코드가 200이 아님: ${pm.response.code}`);
+  return;
+}
+
+// ✅ 200일 때만 apiKey 추출
+const apiKey = pm.response.json()?.data?.apiKey;
+
+if (!apiKey) {
+  console.warn("apiKey가 응답에 없습니다.");
+  return;
+}
+
+// ✅ 컬렉션 변수 저장
+pm.collectionVariables.set("apiKey", apiKey);
+console.log(`apiKey 교체 : ${apiKey}`);
+```
+
+- 이제 `로그인` 요청만 보내면 `{{apiKey}}` 가 자동으로 그 회원의 키로 바뀝니다.
+- 확인 : Postman 하단 `Console` 에서 `apiKey 교체 : ...` 로그
