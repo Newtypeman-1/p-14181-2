@@ -409,3 +409,44 @@ public RsData<PostDto> write(
   - password 가 틀리면 `IllegalArgumentException` → 처리되지 않아 500 에러
 - 매 요청마다 username/password 를 포함시켜야 한다.
 - 클라이언트에 username/password 가 저장되어야 한다.
+
+---
+
+# 11강 : 오류 메시지 통일 (ServiceException)
+
+- 영상 : https://youtu.be/_qejWm7bw9w
+- 커밋
+  - `011: [feat] resultCode와 msg를 담는 ServiceException 도입 (11강)` (강사 태그 `011`)
+  - `012: [feat] GlobalExceptionHandler에 ServiceException 처리 추가 (11강)` (강사 태그 `011-2`)
+  - `013: [refactor] HttpServletResponse로 응답코드 직접 설정 (11강)` (강사 태그 `011-3`)
+
+## 한 일 (1) ServiceException
+
+비즈니스 로직에서 "이런 결과코드와 메시지로 실패시켜라" 를 표현하는 예외를 만듭니다.
+
+```java
+package com.back.global.exception;
+
+public class ServiceException extends RuntimeException {
+    private final String resultCode;
+    private final String msg;
+
+    public ServiceException(String resultCode, String msg) {
+        super(resultCode + " : " + msg);
+        this.resultCode = resultCode;
+        this.msg = msg;
+    }
+
+    public RsData<Void> getRsData() {
+        return new RsData<>(resultCode, msg, null);
+    }
+}
+```
+
+컨트롤러에서는 `401` (인증 실패) 계열 코드로 통일합니다.
+
+```java
+Member actor = memberService.findByUsername(username)
+        .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 회원입니다."));
+if (!actor.getPassword().equals(password)) throw new ServiceException("401-2", "비밀번호가 일치하지 않습니다.");
+```
