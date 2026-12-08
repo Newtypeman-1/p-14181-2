@@ -67,3 +67,100 @@ git push -u origin main
 
 > 메모 : 이 저장소에서는 메인 클래스가 `P141812Application` 으로 생성되었고 Gradle Wrapper 는 `9.9.3` 입니다.
 > 강사 코드는 `BackApplication` 이며, 2강에서 기반 프로젝트를 가져오면서 `BackApplication` 으로 맞춥니다.
+
+---
+
+# 2강 : 기반 프로젝트에서 가져오기
+
+- 영상 : https://youtu.be/68BwCXOrcsg
+- 커밋 : `002: [feat] 기반 프로젝트(p-14172-2, 068) 가져오기 (2강)`
+
+## 한 일
+
+이전 강의(REST API 강의 68강)까지 만든 글/댓글 REST API 프로젝트를 그대로 가져와서 출발점으로 삼습니다.
+원격 저장소의 태그를 **임시 브랜치에 병합 → 충돌 해결 → main 에 `--squash` 로 합치기** 순서로 진행합니다.
+`--squash` 를 쓰면 기반 프로젝트의 커밋 이력은 들어오지 않고 결과물만 커밋 하나(`002`)로 남습니다.
+
+```bash
+git remote add base https://github.com/jhs512/p-14172-2
+git checkout -b temp
+git fetch --no-tags base refs/tags/068
+git merge --no-edit --allow-unrelated-histories FETCH_HEAD   # 서로 관련 없는 이력이라 옵션 필요
+
+# 충돌 해결
+git checkout HEAD -- gradle/wrapper gradlew gradlew.bat       # 1강의 Gradle Wrapper 유지 (ours)
+git checkout --theirs -- .gitignore build.gradle.kts          # 기반 프로젝트 것 사용 (theirs)
+git checkout --theirs -- src/main/resources/application.yaml
+# 강의 : git rm -- db_dev.mv.db src/test/java/com/back/BackApplicationTests.java
+# 이 저장소 : 메인 클래스 이름이 달라서 1강에서 생긴 파일을 지움 (BackApplication.java 는 기반 프로젝트 것을 사용)
+git rm -- src/main/java/com/back/P141812Application.java src/test/java/com/back/P141812ApplicationTests.java
+```
+
+`build.gradle.kts` 에서 Spring Boot 버전을 `4.2.0`, `description` 을 `"p-14181-2"` 로 고칩니다.
+
+```bash
+git add .
+git commit -m "fix"            # 충돌 해결 완료 (temp 브랜치)
+git checkout main
+git merge --squash temp        # temp 의 변경 내용을 스테이징만 함 (커밋은 따로)
+git add .
+git commit -m "002"
+git branch -D temp
+git remote remove base
+git push origin main
+```
+
+## 가져온 프로젝트 구조 (복습 포인트)
+
+```
+com.back
+├── BackApplication.java                 @SpringBootApplication + @EnableJpaAuditing
+├── domain
+│   ├── home/home/controller/HomeController
+│   └── post
+│       ├── post         (Post 엔티티, PostDto, PostRepository, PostService, ApiV1PostController)
+│       └── postComment  (PostComment 엔티티, PostCommentDto, ApiV1PostCommentController)
+└── global
+    ├── aspect/ResponseAspect            RsData 의 statusCode 로 HTTP 응답코드를 맞춰줌
+    ├── globalExceptionHandler           예외 → RsData 응답으로 변환
+    ├── initData/BaseInitData            샘플 글 3개, 댓글 5개 생성
+    ├── jpa/entity/BaseEntity            id, createDate, modifyDate 공통 필드
+    ├── rsData/RsData                    공통 응답 포맷 (resultCode, msg, data)
+    ├── springDoc/SpringDocConfig        Swagger UI (/swagger-ui/index.html)
+    └── webMvc/WebMvcConfig
+```
+
+- 추가 의존성 : JPA, Validation, H2(+ h2console), springdoc-openapi
+- `application.yaml` 에서 `dev` 프로필을 기본으로 켜고, `application-dev.yaml` 은 파일 DB(`./db_dev`),
+  `application-test.yaml` 은 메모리 DB(`jdbc:h2:mem:db_test`) 를 사용합니다.
+- `RsData` 의 `resultCode` 가 `"201-1"` 이면 앞부분 `201` 이 HTTP 상태코드가 됩니다. `ResponseAspect` 가 그 값을 응답에 세팅합니다.
+
+```java
+public record RsData<T>(String resultCode, @JsonIgnore int statusCode, String msg, T data) {
+    public RsData(String resultCode, String msg, T data) {
+        this(resultCode, Integer.parseInt(resultCode.split("-", 2)[0]), msg, data);
+    }
+}
+```
+
+---
+
+# 3강 : 커밋 이력 정리 방법 (코드 변경 없음)
+
+- 영상 : https://youtu.be/3PrX2kNVk_k
+
+`--squash` 없이 병합해서 기반 프로젝트의 커밋 이력이 딸려 들어왔다면, `.git` 을 지우고 새로 시작할 수 있습니다.
+
+```bash
+practice_repo=내-GitHub-아이디/p-14181-2
+gh repo delete "$practice_repo" --yes   # 기존 원격 저장소 삭제
+gh repo create "$practice_repo" --public
+rm -rf .git
+git init -b main
+git remote add origin "https://github.com/$practice_repo"
+git add .
+git commit -m "002"
+git push origin main -f
+```
+
+강사 코드에서 바로 시작하고 싶다면 강사 저장소를 clone 한 뒤 `git checkout 002` 후 `.git` 을 지우고 새로 init 하면 됩니다.
