@@ -280,3 +280,42 @@ postComment.getPost().getId(),
 
 강의 문서의 Postman Collection(https://www.slog.gg/p/14181/raw/1)을 Import 해서 사용합니다.
 컬렉션 변수 `baseURL` = `http://localhost:8080`. (로그인/apiKey 관련 요청은 뒤 강의에서 사용)
+
+---
+
+# 7강 : DTO 스펙이 바뀌면 테스트에도 반영
+
+- 영상 : https://youtu.be/B4llOdqnQBY
+- 커밋 : `007: [test] 글/댓글 DTO 변경사항을 테스트에 반영 (7강)` (강사 태그 `007`)
+
+## 한 일
+
+6강에서 DTO 에 필드를 추가했으니, 컨트롤러 테스트(`MockMvc` + `jsonPath`)에서도 새 필드를 검증합니다.
+
+```java
+.andExpect(jsonPath("$.data.authorId").value(post.getAuthor().getId()))
+.andExpect(jsonPath("$.data.authorName").value(post.getAuthor().getName()))
+// 댓글은 추가로
+.andExpect(jsonPath("$.data.postId").value(postComment.getPost().getId()))
+```
+
+- 다건 조회는 `"$[%d].authorId".formatted(i)` 처럼 인덱스로 검증합니다.
+- 테스트 실행 : `./gradlew test` (테스트는 `test` 프로필 = 메모리 DB 사용)
+
+---
+
+# 8강 : DTO 에는 꼭 필요한 데이터만 (최소공개원칙, 코드 변경 없음)
+
+- 영상 : https://youtu.be/gq94Fi0mUew
+
+엔티티를 통째로 응답하거나 DTO 안에 연관 엔티티(`author`, `post`)를 객체째로 넣으면, 필요 없는 정보까지 노출되고
+JSON 이 커지며 LAZY 로딩/순환참조 문제도 생깁니다. 그래서 `authorId`, `authorName`, `postId` 처럼 **필요한 값만 평평하게** 담습니다.
+
+적당한 예 (4번 댓글)
+
+```json
+{ "id": 4, "createDate": "...", "modifyDate": "...",
+  "authorId": 5, "authorName": "유저3", "postId": 2, "content": "댓글 2-1" }
+```
+
+과한 예 : `"author": { id, createDate, modifyDate, name }`, `"post": { ..., "author": { ... } }` 처럼 중첩 객체가 통째로 들어감
